@@ -9,7 +9,7 @@ public class JeepneyRoute extends Route {
     private static final int SEATS = 18;
 
     public JeepneyRoute(String id, String name, List<String> stops, List<LocalTime> departures,
-                        double baseFare, double farePerStop) {
+                        double baseFare, double farePerStop) throws InvalidRouteException {
         super(id, name, TransportMode.JEEPNEY, stops, departures, baseFare, farePerStop);
     }
 

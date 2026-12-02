@@ -3,6 +3,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Scanner;
 
 /**
@@ -22,6 +23,17 @@ public class ConsoleUI {
     //  MAIN MENU
     // =====================================================
     public void start() {
+        try {
+            runMainMenu();
+        } catch (NoSuchElementException e) {
+            // Happens when the input stream ends (for example Ctrl+D / Ctrl+Z).
+            System.out.println("\nInput ended. Goodbye!");
+        } finally {
+            in.close();   // always runs, whether the program ends normally or with an error
+        }
+    }
+
+    private void runMainMenu() {
         while (true) {
             header("JAVA BUS AND JEEPNEY TRANSPORTATION MANAGEMENT SYSTEM");
             System.out.println("  1. Commuter");
@@ -86,11 +98,15 @@ public class ConsoleUI {
 
         String pick = readText("\nEnter a route ID to see its stops and schedule (or press Enter to skip): ", true);
         if (!pick.isEmpty()) {
-            Route r = manager.findById(pick);
-            if (r != null && results.contains(r)) {
-                showRouteDetails(r, origin, destination);
-            } else {
-                System.out.println("That route is not in the results.");
+            try {
+                Route r = manager.getRoute(pick);
+                if (results.contains(r)) {
+                    showRouteDetails(r, origin, destination);
+                } else {
+                    System.out.println("That route is not in the results.");
+                }
+            } catch (RouteNotFoundException e) {
+                System.out.println(e.getMessage());
             }
         }
     }
@@ -199,14 +215,18 @@ public class ConsoleUI {
         double base = readDouble("Base fare (PHP, for one stop): ");
         double perStop = readDouble("Additional fare per extra stop (PHP): ");
 
-        Route r;
-        if (mode == TransportMode.BUS) {
-            boolean aircon = readText("Air-conditioned? (y/n): ").equalsIgnoreCase("y");
-            r = manager.addBusRoute(name, stops, departures, base, perStop, aircon);
-        } else {
-            r = manager.addJeepneyRoute(name, stops, departures, base, perStop);
+        try {
+            Route r;
+            if (mode == TransportMode.BUS) {
+                boolean aircon = readText("Air-conditioned? (y/n): ").equalsIgnoreCase("y");
+                r = manager.addBusRoute(name, stops, departures, base, perStop, aircon);
+            } else {
+                r = manager.addJeepneyRoute(name, stops, departures, base, perStop);
+            }
+            System.out.println("\nRoute added with ID " + r.getId() + ".");
+        } catch (InvalidRouteException e) {
+            System.out.println("\nRoute not added: " + e.getMessage());
         }
-        System.out.println("\nRoute added with ID " + r.getId() + ".");
     }
 
     private void viewAllRoutes() {
@@ -242,25 +262,30 @@ public class ConsoleUI {
             System.out.println("  0. Done");
             int choice = readInt("Choose: ");
             if (choice == 0) return;
-            switch (choice) {
-                case 1: r.setName(readText("New name: ")); break;
-                case 2: r.setStops(readStops()); break;
-                case 3: r.setDepartures(readDepartures()); break;
-                case 4:
-                    r.setFares(readDouble("Base fare (PHP): "), readDouble("Fare per extra stop (PHP): "));
-                    break;
-                case 5:
-                    if (r instanceof BusRoute) {
-                        BusRoute bus = (BusRoute) r;
-                        bus.setAirconditioned(!bus.isAirconditioned());
-                        System.out.println("Air-conditioned is now: " + (bus.isAirconditioned() ? "yes" : "no"));
+            try {
+                switch (choice) {
+                    case 1: r.setName(readText("New name: ")); break;
+                    case 2: r.setStops(readStops()); break;
+                    case 3: r.setDepartures(readDepartures()); break;
+                    case 4:
+                        r.setFares(readDouble("Base fare (PHP): "), readDouble("Fare per extra stop (PHP): "));
                         break;
-                    }
-                    System.out.println("Invalid choice.");
-                    continue;
-                default:
-                    System.out.println("Invalid choice.");
-                    continue;
+                    case 5:
+                        if (r instanceof BusRoute) {
+                            BusRoute bus = (BusRoute) r;
+                            bus.setAirconditioned(!bus.isAirconditioned());
+                            System.out.println("Air-conditioned is now: " + (bus.isAirconditioned() ? "yes" : "no"));
+                            break;
+                        }
+                        System.out.println("Invalid choice.");
+                        continue;
+                    default:
+                        System.out.println("Invalid choice.");
+                        continue;
+                }
+            } catch (InvalidRouteException e) {
+                System.out.println("Could not update: " + e.getMessage());
+                continue;
             }
             System.out.println("Updated.");
         }
@@ -272,8 +297,12 @@ public class ConsoleUI {
         if (r == null) return;
         String confirm = readText("Delete \"" + r.getName() + "\"? (y/n): ");
         if (confirm.equalsIgnoreCase("y")) {
-            manager.deleteRoute(r.getId());
-            System.out.println("Route deleted.");
+            try {
+                manager.deleteRoute(r.getId());
+                System.out.println("Route deleted.");
+            } catch (RouteNotFoundException e) {
+                System.out.println(e.getMessage());
+            }
         } else {
             System.out.println("Cancelled.");
         }
@@ -312,11 +341,12 @@ public class ConsoleUI {
         for (Route r : all) {
             System.out.println(r);
         }
-        Route r = manager.findById(readText("\nEnter route ID: "));
-        if (r == null) {
-            System.out.println("Route not found.");
+        try {
+            return manager.getRoute(readText("\nEnter route ID: "));
+        } catch (RouteNotFoundException e) {
+            System.out.println(e.getMessage());
+            return null;
         }
-        return r;
     }
 
     /** Ask for a mode. If allowAny is true, the user may choose "any" (returns null). */
@@ -338,21 +368,16 @@ public class ConsoleUI {
         while (true) {
             String line = readText("Stops in order, separated by commas (e.g. Batangas City, Bauan, Rosario): ");
             List<String> stops = new ArrayList<>();
-            boolean duplicate = false;
             for (String s : line.split(",")) {
-                String stop = s.trim();
-                if (stop.isEmpty()) continue;
-                for (String existing : stops) {
-                    if (existing.equalsIgnoreCase(stop)) duplicate = true;
+                if (!s.trim().isEmpty()) {
+                    stops.add(s.trim());
                 }
-                stops.add(stop);
             }
-            if (stops.size() < 2) {
-                System.out.println("A route needs at least two stops.");
-            } else if (duplicate) {
-                System.out.println("A stop appears more than once.");
-            } else {
+            try {
+                Route.validateStops(stops);   // throws InvalidRouteException if a rule is broken
                 return stops;
+            } catch (InvalidRouteException e) {
+                System.out.println(e.getMessage());
             }
         }
     }
@@ -367,15 +392,13 @@ public class ConsoleUI {
                         times.add(LocalTime.parse(s.trim().length() == 4 ? "0" + s.trim() : s.trim()));
                     }
                 }
-            } catch (DateTimeParseException e) {
-                System.out.println("Invalid time format. Use HH:mm, for example 06:30.");
-                continue;
-            }
-            if (times.isEmpty()) {
-                System.out.println("Enter at least one departure time.");
-            } else {
+                Route.validateDepartures(times);
                 Collections.sort(times);
                 return times;
+            } catch (DateTimeParseException e) {
+                System.out.println("Invalid time format. Use HH:mm, for example 06:30.");
+            } catch (InvalidRouteException e) {
+                System.out.println(e.getMessage());
             }
         }
     }

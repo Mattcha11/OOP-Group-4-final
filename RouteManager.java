@@ -11,13 +11,20 @@ public class RouteManager {
     private final List<Route> routes = new ArrayList<>();
 
     public RouteManager() {
-        loadSampleData();
+        try {
+            loadSampleData();
+        } catch (InvalidRouteException e) {
+            // The built-in sample data must always be valid, so a failure here is a
+            // programming error. We WRAP the original exception to keep its details.
+            throw new IllegalStateException("Built-in sample data is invalid: " + e.getMessage(), e);
+        }
     }
 
     // ---------- CRUD ----------
 
     public Route addBusRoute(String name, List<String> stops, List<LocalTime> departures,
-                             double baseFare, double farePerStop, boolean airconditioned) {
+                             double baseFare, double farePerStop, boolean airconditioned)
+            throws InvalidRouteException {
         Route route = new BusRoute(generateId(TransportMode.BUS), name, stops, departures,
                 baseFare, farePerStop, airconditioned);
         routes.add(route);
@@ -25,7 +32,8 @@ public class RouteManager {
     }
 
     public Route addJeepneyRoute(String name, List<String> stops, List<LocalTime> departures,
-                                 double baseFare, double farePerStop) {
+                                 double baseFare, double farePerStop)
+            throws InvalidRouteException {
         Route route = new JeepneyRoute(generateId(TransportMode.JEEPNEY), name, stops, departures,
                 baseFare, farePerStop);
         routes.add(route);
@@ -36,18 +44,18 @@ public class RouteManager {
         return new ArrayList<>(routes);
     }
 
-    public Route findById(String id) {
+    /** Finds a route by ID, or THROWS RouteNotFoundException if there is none. */
+    public Route getRoute(String id) throws RouteNotFoundException {
         for (Route r : routes) {
             if (r.getId().equalsIgnoreCase(id.trim())) {
                 return r;
             }
         }
-        return null;
+        throw new RouteNotFoundException(id.trim());
     }
 
-    public boolean deleteRoute(String id) {
-        Route r = findById(id);
-        return r != null && routes.remove(r);
+    public void deleteRoute(String id) throws RouteNotFoundException {
+        routes.remove(getRoute(id));
     }
 
     // ---------- searching ----------
@@ -78,7 +86,7 @@ public class RouteManager {
     }
 
     /** Sample Batangas routes so the system is usable right away (fares are illustrative). */
-    private void loadSampleData() {
+    private void loadSampleData() throws InvalidRouteException {
         addBusRoute("Batangas-Lipa Express",
                 Arrays.asList("Batangas City", "Ibaan", "Lipa City", "Tanauan", "Santo Tomas"),
                 times("05:00", "07:30", "10:00", "13:00", "16:00", "18:30"), 20, 12, true);

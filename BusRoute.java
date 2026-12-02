@@ -12,7 +12,8 @@ public class BusRoute extends Route {
     private boolean airconditioned;
 
     public BusRoute(String id, String name, List<String> stops, List<LocalTime> departures,
-                    double baseFare, double farePerStop, boolean airconditioned) {
+                    double baseFare, double farePerStop, boolean airconditioned)
+            throws InvalidRouteException {
         super(id, name, TransportMode.BUS, stops, departures, baseFare, farePerStop);
         this.airconditioned = airconditioned;
     }
