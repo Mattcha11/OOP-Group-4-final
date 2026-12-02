@@ -22,9 +22,14 @@ public abstract class Route implements Schedulable {
     private double farePerStop;  // added for every extra stop travelled
 
     protected Route(String id, String name, TransportMode mode, List<String> stops,
-                    List<LocalTime> departures, double baseFare, double farePerStop) {
+                    List<LocalTime> departures, double baseFare, double farePerStop)
+            throws InvalidRouteException {
+        validateName(name);
+        validateStops(stops);
+        validateDepartures(departures);
+        validateFares(baseFare, farePerStop);
         this.id = id;
-        this.name = name;
+        this.name = name.trim();
         this.mode = mode;
         this.stops = new ArrayList<>(stops);
         this.departures = sortedCopy(departures);
@@ -48,13 +53,64 @@ public abstract class Route implements Schedulable {
     public double getBaseFare() { return baseFare; }
     public double getFarePerStop() { return farePerStop; }
 
-    public void setName(String name) { this.name = name; }
-    public void setStops(List<String> stops) { this.stops = new ArrayList<>(stops); }
-    public void setDepartures(List<LocalTime> departures) { this.departures = sortedCopy(departures); }
+    // Setters check the data first and THROW if it breaks a rule,
+    // so a Route can never end up in an invalid state.
+    public void setName(String name) throws InvalidRouteException {
+        validateName(name);
+        this.name = name.trim();
+    }
 
-    public void setFares(double baseFare, double farePerStop) {
+    public void setStops(List<String> stops) throws InvalidRouteException {
+        validateStops(stops);
+        this.stops = new ArrayList<>(stops);
+    }
+
+    public void setDepartures(List<LocalTime> departures) throws InvalidRouteException {
+        validateDepartures(departures);
+        this.departures = sortedCopy(departures);
+    }
+
+    public void setFares(double baseFare, double farePerStop) throws InvalidRouteException {
+        validateFares(baseFare, farePerStop);
         this.baseFare = baseFare;
         this.farePerStop = farePerStop;
+    }
+
+    // ---------- validation rules (throw InvalidRouteException) ----------
+
+    public static void validateName(String name) throws InvalidRouteException {
+        if (name == null || name.trim().isEmpty()) {
+            throw new InvalidRouteException("Route name cannot be empty.");
+        }
+    }
+
+    public static void validateStops(List<String> stops) throws InvalidRouteException {
+        if (stops == null || stops.size() < 2) {
+            throw new InvalidRouteException("A route needs at least two stops.");
+        }
+        for (int i = 0; i < stops.size(); i++) {
+            if (stops.get(i) == null || stops.get(i).trim().isEmpty()) {
+                throw new InvalidRouteException("A stop name cannot be empty.");
+            }
+            for (int j = 0; j < i; j++) {
+                if (stops.get(j).trim().equalsIgnoreCase(stops.get(i).trim())) {
+                    throw new InvalidRouteException("The stop \"" + stops.get(i).trim()
+                            + "\" appears more than once.");
+                }
+            }
+        }
+    }
+
+    public static void validateDepartures(List<LocalTime> departures) throws InvalidRouteException {
+        if (departures == null || departures.isEmpty()) {
+            throw new InvalidRouteException("A route needs at least one departure time.");
+        }
+    }
+
+    public static void validateFares(double baseFare, double farePerStop) throws InvalidRouteException {
+        if (baseFare < 0 || farePerStop < 0) {
+            throw new InvalidRouteException("Fares cannot be negative.");
+        }
     }
 
     // ---------- Schedulable (interface) ----------
