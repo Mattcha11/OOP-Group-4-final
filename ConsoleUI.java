@@ -34,18 +34,26 @@ public class ConsoleUI {
     }
 
     private void runMainMenu() {
+        UserRole[] roles = UserRole.values();   // the menu is built from the enum
         while (true) {
             header("JAVA BUS AND JEEPNEY TRANSPORTATION MANAGEMENT SYSTEM");
-            System.out.println("  1. Commuter");
-            System.out.println("  2. Administrator");
+            for (int i = 0; i < roles.length; i++) {
+                System.out.println("  " + (i + 1) + ". " + roles[i].getLabel());
+            }
             System.out.println("  0. Exit");
-            switch (readInt("Choose: ")) {
-                case 1: commuterMenu(); break;
-                case 2: adminLogin(); break;
-                case 0:
-                    System.out.println("Thank you for using the system. Safe travels!");
-                    return;
-                default: System.out.println("Invalid choice.");
+
+            int choice = readInt("Choose: ");
+            if (choice == 0) {
+                System.out.println("Thank you for using the system. Safe travels!");
+                return;
+            }
+            if (choice < 1 || choice > roles.length) {
+                System.out.println("Invalid choice.");
+                continue;
+            }
+            switch (roles[choice - 1]) {
+                case COMMUTER: commuterMenu(); break;
+                case ADMINISTRATOR: adminLogin(); break;
             }
         }
     }
@@ -351,15 +359,17 @@ public class ConsoleUI {
 
     /** Ask for a mode. If allowAny is true, the user may choose "any" (returns null). */
     private TransportMode askMode(boolean allowAny) {
+        TransportMode[] modes = TransportMode.values();   // the menu is built from the enum
         while (true) {
             System.out.println("Transport mode:");
-            System.out.println("  1. Bus");
-            System.out.println("  2. Jeepney");
-            if (allowAny) System.out.println("  3. Any");
+            for (int i = 0; i < modes.length; i++) {
+                System.out.println("  " + (i + 1) + ". " + modes[i].getLabel());
+            }
+            if (allowAny) System.out.println("  " + (modes.length + 1) + ". Any");
+
             int c = readInt("Choose: ");
-            if (c == 1) return TransportMode.BUS;
-            if (c == 2) return TransportMode.JEEPNEY;
-            if (c == 3 && allowAny) return null;
+            if (c >= 1 && c <= modes.length) return modes[c - 1];
+            if (allowAny && c == modes.length + 1) return null;
             System.out.println("Invalid choice.");
         }
     }
